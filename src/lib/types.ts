@@ -56,6 +56,20 @@ export interface DayLink {
   dayNumber: number;
 }
 
+export type ActivityType = 'calendar_view' | 'day_view';
+
+/** Anonymous public usage beacon written from calendar/day pages. */
+export interface ActivityEvent {
+  type: ActivityType;
+  slug: string;
+  path: string;
+  at: string;
+  sessionId: string;
+  ownerUid?: string;
+  dayNumber?: number;
+  locked?: boolean;
+}
+
 export interface StockAdventure {
   id: string;
   title: string;

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { FitText } from '../components/FitText';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { Snowfall } from '../components/Snowfall';
+import { recordPublicActivity } from '../lib/activity';
 import { getAppNow } from '../lib/appDate';
 import { getCalendar, getDays } from '../lib/calendarService';
 import {
@@ -48,6 +49,18 @@ export function PublicChristmasDayPage() {
       setLoading(false);
     })();
   }, [slug]);
+
+  useEffect(() => {
+    if (!slug || !calendar || !day) return;
+    void recordPublicActivity({
+      type: 'day_view',
+      slug,
+      dayNumber: CHRISTMAS_DAY_NUMBER,
+      path: `/c/${slug}/christmas`,
+      ownerUid: calendar.ownerUid,
+      preview: Boolean(previewDate),
+    });
+  }, [slug, calendar, day, previewDate]);
 
   if (loading) {
     return framed(<div className="page loading public">Loading adventure…</div>);

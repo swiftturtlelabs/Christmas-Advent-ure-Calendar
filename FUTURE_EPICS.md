@@ -31,6 +31,10 @@ editor/API/CSV support. Day 25 ignores calendar date-lock. On Dec 25 the main
 calendar auto-redirects to Day 25; “Back to calendar” uses `?noredirect25=true`.
 Existing calendars gain Day 25 when opened in the editor.
 
+### 2b. Public activity beacons — done (basic)
+Anonymous `activityEvents` for public `calendar_view` / `day_view` (session
+deduped; preview dates skipped). Next: creator-facing usage dashboard.
+
 ### 3. Local Event Search (by ZIP)
 Help creators find real-world Christmas activities to turn into adventures.
 

@@ -5,6 +5,7 @@ import { PhoneFrame } from '../components/PhoneFrame';
 import { PublicCalendarFooter } from '../components/PublicCalendarFooter';
 import { RiddleModal } from '../components/RiddleModal';
 import { Snowfall } from '../components/Snowfall';
+import { recordPublicActivity } from '../lib/activity';
 import { getAppNow } from '../lib/appDate';
 import { getCalendar, getDays } from '../lib/calendarService';
 import { calendarHasEarlyUnlock, calendarLocksFutureDates } from '../lib/calendarLock';
@@ -53,6 +54,21 @@ export function PublicCalendarPage() {
       : `/c/${slug}/christmas`;
     navigate(withPreviewDate(target, previewDate), { replace: true });
   }, [loading, slug, calendar, days, noRedirect25, previewDate, navigate]);
+
+  useEffect(() => {
+    if (loading || !slug || !calendar) return;
+    const redirectingToChristmas =
+      !noRedirect25 && isChristmasDayDate(getAppNow(previewDate), calendar.year);
+    if (redirectingToChristmas) return;
+
+    void recordPublicActivity({
+      type: 'calendar_view',
+      slug,
+      path: `/c/${slug}`,
+      ownerUid: calendar.ownerUid,
+      preview: Boolean(previewDate),
+    });
+  }, [loading, slug, calendar, noRedirect25, previewDate]);
 
   const openDay = (day: DayContent) => {
     navigate(withPreviewDate(`/d/${day.token}`, previewDate));

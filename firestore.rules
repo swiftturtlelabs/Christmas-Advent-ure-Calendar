@@ -98,5 +98,42 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false;
     }
+
+    // Anonymous public usage beacons (calendar/day opens). Create-only.
+    match /activityEvents/{id} {
+      allow create: if request.resource.data.keys().hasOnly([
+          'type', 'slug', 'path', 'at', 'sessionId', 'ownerUid', 'dayNumber', 'locked'
+        ])
+        && request.resource.data.type in ['calendar_view', 'day_view']
+        && request.resource.data.slug is string
+        && request.resource.data.slug.size() > 0
+        && request.resource.data.slug.size() < 64
+        && request.resource.data.path is string
+        && request.resource.data.path.size() > 0
+        && request.resource.data.path.size() < 200
+        && request.resource.data.at is string
+        && request.resource.data.at.size() >= 20
+        && request.resource.data.at.size() <= 40
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.size() > 0
+        && request.resource.data.sessionId.size() < 80
+        && (!('ownerUid' in request.resource.data)
+          || (request.resource.data.ownerUid is string
+            && request.resource.data.ownerUid.size() > 0
+            && request.resource.data.ownerUid.size() < 128))
+        && (!('dayNumber' in request.resource.data)
+          || (request.resource.data.dayNumber is int
+            && request.resource.data.dayNumber >= 1
+            && request.resource.data.dayNumber <= 25))
+        && (!('locked' in request.resource.data)
+          || request.resource.data.locked == true)
+        && (request.resource.data.type != 'day_view'
+          || 'dayNumber' in request.resource.data);
+      allow read: if isSignedIn()
+        && 'slug' in resource.data
+        && exists(/databases/$(database)/documents/calendars/$(resource.data.slug))
+        && canEditCalendar(resource.data.slug);
+      allow update, delete: if false;
+    }
   }
 }

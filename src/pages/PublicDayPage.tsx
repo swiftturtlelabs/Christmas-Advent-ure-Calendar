@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { PhoneFrame } from '../components/PhoneFrame';
 import { FitText } from '../components/FitText';
 import { Snowfall } from '../components/Snowfall';
+import { recordPublicActivity } from '../lib/activity';
 import { getAppNow } from '../lib/appDate';
 import { getDayByToken } from '../lib/calendarService';
 import { calendarHasEarlyUnlock, calendarLocksFutureDates } from '../lib/calendarLock';
@@ -40,6 +41,30 @@ export function PublicDayPage() {
       setLoading(false);
     })();
   }, [token]);
+
+  useEffect(() => {
+    if (!calendar || !day || !token) return;
+
+    const christmas = isChristmasDay(day.dayNumber);
+    const lockFutureDates = calendarLocksFutureDates(calendar);
+    const unlocked = isDayUnlocked(day.dayNumber, getAppNow(previewDate), calendar.year);
+    const earlyUnlocked = (location.state as { riddleUnlocked?: boolean } | null)?.riddleUnlocked === true;
+    const canView =
+      christmas ||
+      !lockFutureDates ||
+      unlocked ||
+      (calendarHasEarlyUnlock(calendar) && earlyUnlocked);
+
+    void recordPublicActivity({
+      type: 'day_view',
+      slug: calendar.slug,
+      dayNumber: day.dayNumber,
+      path: `/d/${token}`,
+      ownerUid: calendar.ownerUid,
+      locked: !canView,
+      preview: Boolean(previewDate),
+    });
+  }, [calendar, day, token, previewDate, location.state]);
 
   if (loading) {
     return framed(<div className="page loading public">Loading adventure…</div>);
