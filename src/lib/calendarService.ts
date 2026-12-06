@@ -18,6 +18,9 @@ import { canEditCalendar, isCalendarOwner, mergeCalendarsBySlug } from './calend
 import {
   ADVENT_DAY_COUNT,
   CHRISTMAS_DAY_NUMBER,
+  DEFAULT_CHRISTMAS_DAY_MESSAGE,
+  DEFAULT_CHRISTMAS_DAY_TITLE,
+  LEGACY_DEFAULT_CHRISTMAS_DAY_MESSAGE,
   createChristmasDayContent,
 } from './christmasDay';
 import { generateSalt, hashAnswer } from './riddle';
@@ -160,7 +163,22 @@ export async function ensureChristmasDay(slug: string, editorUid: string): Promi
 
   const dayRef = doc(db, 'calendars', slug, 'days', String(CHRISTMAS_DAY_NUMBER));
   const existing = await getDoc(dayRef);
-  if (existing.exists()) return existing.data() as DayContent;
+  if (existing.exists()) {
+    const day = existing.data() as DayContent;
+    if (
+      day.title === DEFAULT_CHRISTMAS_DAY_TITLE &&
+      day.message === LEGACY_DEFAULT_CHRISTMAS_DAY_MESSAGE
+    ) {
+      const updated = {
+        ...day,
+        message: DEFAULT_CHRISTMAS_DAY_MESSAGE,
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(dayRef, updated, { merge: true });
+      return updated;
+    }
+    return day;
+  }
 
   const now = new Date().toISOString();
   const token = generateToken();

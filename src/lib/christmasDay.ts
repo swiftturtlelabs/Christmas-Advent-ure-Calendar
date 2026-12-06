@@ -7,6 +7,10 @@ export const NO_REDIRECT_25_PARAM = 'noredirect25';
 
 export const DEFAULT_CHRISTMAS_DAY_TITLE = 'Merry Christmas!';
 export const DEFAULT_CHRISTMAS_DAY_MESSAGE =
+  'I hope your Christmas Season was filled with Joy and Adventure!';
+
+/** Prior default copy — treated as unset so we can refresh to the new wording. */
+export const LEGACY_DEFAULT_CHRISTMAS_DAY_MESSAGE =
   'I Hope your Christmas Season was with Joy and Adventure!';
 
 export function isChristmasDay(dayNumber: number): boolean {
@@ -57,6 +61,14 @@ export function createChristmasDayContent(token: string, updatedAt: string): Day
     token,
     updatedAt,
   };
+}
+
+export function displayChristmasMessage(message?: string): string {
+  const trimmed = message?.trim() ?? '';
+  if (!trimmed || trimmed === LEGACY_DEFAULT_CHRISTMAS_DAY_MESSAGE) {
+    return DEFAULT_CHRISTMAS_DAY_MESSAGE;
+  }
+  return trimmed;
 }
 
 export function dayLabel(dayNumber: number): string {

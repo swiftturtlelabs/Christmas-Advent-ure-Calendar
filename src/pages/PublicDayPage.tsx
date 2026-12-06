@@ -6,7 +6,12 @@ import { Snowfall } from '../components/Snowfall';
 import { getAppNow } from '../lib/appDate';
 import { getDayByToken } from '../lib/calendarService';
 import { calendarHasEarlyUnlock, calendarLocksFutureDates } from '../lib/calendarLock';
-import { isChristmasDay, withNoRedirect25 } from '../lib/christmasDay';
+import {
+  DEFAULT_CHRISTMAS_DAY_TITLE,
+  displayChristmasMessage,
+  isChristmasDay,
+  withNoRedirect25,
+} from '../lib/christmasDay';
 import { christmasCountdownLabel, isDayUnlocked } from '../lib/dateLock';
 import { parsePreviewDate, withPreviewDate } from '../lib/previewDate';
 import type { Calendar, DayContent } from '../lib/types';
@@ -44,14 +49,16 @@ export function PublicDayPage() {
     return framed(<div className="page public">Adventure not found.</div>);
   }
 
+  const christmas = isChristmasDay(day.dayNumber);
   const lockFutureDates = calendarLocksFutureDates(calendar);
   const unlocked = isDayUnlocked(day.dayNumber, getAppNow(previewDate), calendar.year);
   const earlyUnlocked = (location.state as { riddleUnlocked?: boolean } | null)?.riddleUnlocked === true;
+  // Day 25 never honors calendar date-lock / early-unlock gates.
   const canView =
+    christmas ||
     !lockFutureDates ||
     unlocked ||
     (calendarHasEarlyUnlock(calendar) && earlyUnlocked);
-  const christmas = isChristmasDay(day.dayNumber);
   const calendarPath = withPreviewDate(
     christmas ? withNoRedirect25(`/c/${calendar.slug}`) : `/c/${calendar.slug}`,
     previewDate,
@@ -63,11 +70,8 @@ export function PublicDayPage() {
       <div className="page public-day locked-view">
         <Snowfall />
         <div className="card day-card">
-          <h1>{christmas ? 'Christmas Day' : `Day ${day.dayNumber}`}</h1>
-          <p>
-            Not yet! This adventure opens on December {day.dayNumber}
-            {christmas ? ' — Christmas Day' : ''}.
-          </p>
+          <h1>Day {day.dayNumber}</h1>
+          <p>Not yet! This adventure opens on December {day.dayNumber}.</p>
           <Link to={calendarPath}>← Back to calendar</Link>
         </div>
       </div>,
@@ -83,11 +87,11 @@ export function PublicDayPage() {
           <p className="christmas-day-number" aria-hidden="true">
             #25
           </p>
-          <h1>{day.title || 'Merry Christmas!'}</h1>
+          <h1>{day.title || DEFAULT_CHRISTMAS_DAY_TITLE}</h1>
           <FitText
             containerClassName="christmas-day-message-zone"
             className="christmas-day-message"
-            text={day.message || 'I Hope your Christmas Season was with Joy and Adventure!'}
+            text={displayChristmasMessage(day.message)}
           />
           {day.imageUrl && <img className="day-custom-image" src={day.imageUrl} alt="" />}
         </div>

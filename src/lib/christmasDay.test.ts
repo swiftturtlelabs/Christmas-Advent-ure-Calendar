@@ -4,10 +4,12 @@ import {
   DEFAULT_CHRISTMAS_DAY_MESSAGE,
   DEFAULT_CHRISTMAS_DAY_TITLE,
   dayLabel,
+  displayChristmasMessage,
   isAdventDay,
   isChristmasDay,
   isChristmasDayDate,
   isValidDayNumber,
+  LEGACY_DEFAULT_CHRISTMAS_DAY_MESSAGE,
   parseNoRedirect25,
   withNoRedirect25,
 } from './christmasDay';
@@ -50,5 +52,12 @@ describe('christmasDay', () => {
     expect(withNoRedirect25('/c/abc?previewDate=2026-12-25')).toBe(
       '/c/abc?previewDate=2026-12-25&noredirect25=true',
     );
+  });
+
+  it('upgrades legacy default Christmas copy for display', () => {
+    expect(displayChristmasMessage(LEGACY_DEFAULT_CHRISTMAS_DAY_MESSAGE)).toBe(
+      DEFAULT_CHRISTMAS_DAY_MESSAGE,
+    );
+    expect(displayChristmasMessage('Custom note')).toBe('Custom note');
   });
 });

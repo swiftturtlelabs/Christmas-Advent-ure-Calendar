@@ -109,7 +109,7 @@ export async function createCalendarRecord(
   const christmasDay: DayRecord = {
     dayNumber: 25,
     title: 'Merry Christmas!',
-    message: 'I Hope your Christmas Season was with Joy and Adventure!',
+    message: 'I hope your Christmas Season was filled with Joy and Adventure!',
     token: christmasToken,
     updatedAt: now,
   };

@@ -26,10 +26,10 @@ scavenger hunt, echoing the original `Hunt*.html` pages.
 
 ### 2. Christmas Day (Day 25) — done
 Shipped: hidden Day 25 (not on the 24-day grid) with default Merry Christmas
-copy, optional creator customization, public `#25` page, QR token, Dec 25
-unlock, and editor/API/CSV support. On Dec 25 the main calendar auto-redirects
-to Day 25; “Back to calendar” uses `?noredirect25=true`. Existing calendars
-gain Day 25 when opened in the editor.
+copy, optional creator customization, public `#25` page, QR token, and
+editor/API/CSV support. Day 25 ignores calendar date-lock. On Dec 25 the main
+calendar auto-redirects to Day 25; “Back to calendar” uses `?noredirect25=true`.
+Existing calendars gain Day 25 when opened in the editor.
 
 ### 3. Local Event Search (by ZIP)
 Help creators find real-world Christmas activities to turn into adventures.
