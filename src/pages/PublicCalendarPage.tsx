@@ -5,9 +5,16 @@ import { PhoneFrame } from '../components/PhoneFrame';
 import { PublicCalendarFooter } from '../components/PublicCalendarFooter';
 import { RiddleModal } from '../components/RiddleModal';
 import { Snowfall } from '../components/Snowfall';
+import { getAppNow } from '../lib/appDate';
 import { getCalendar, getDays } from '../lib/calendarService';
 import { calendarHasEarlyUnlock, calendarLocksFutureDates } from '../lib/calendarLock';
 import { calendarShowsYear, publicCalendarTitleFontSize } from '../lib/calendarTitle';
+import {
+  adventDays,
+  findChristmasDay,
+  isChristmasDayDate,
+  parseNoRedirect25,
+} from '../lib/christmasDay';
 import { parsePreviewDate, withPreviewDate } from '../lib/previewDate';
 import type { Calendar, DayContent } from '../lib/types';
 
@@ -20,6 +27,7 @@ export function PublicCalendarPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const previewDate = parsePreviewDate(`?${searchParams.toString()}`);
+  const noRedirect25 = parseNoRedirect25(searchParams.toString());
   const [calendar, setCalendar] = useState<Calendar | null>(null);
   const [days, setDays] = useState<DayContent[]>([]);
   const [unlockDay, setUnlockDay] = useState<DayContent | null>(null);
@@ -34,6 +42,17 @@ export function PublicCalendarPage() {
       setLoading(false);
     })();
   }, [slug]);
+
+  useEffect(() => {
+    if (loading || !slug || !calendar || noRedirect25) return;
+    if (!isChristmasDayDate(getAppNow(previewDate), calendar.year)) return;
+
+    const christmasDay = findChristmasDay(days);
+    const target = christmasDay?.token
+      ? `/d/${christmasDay.token}`
+      : `/c/${slug}/christmas`;
+    navigate(withPreviewDate(target, previewDate), { replace: true });
+  }, [loading, slug, calendar, days, noRedirect25, previewDate, navigate]);
 
   const openDay = (day: DayContent) => {
     navigate(withPreviewDate(`/d/${day.token}`, previewDate));
@@ -50,6 +69,7 @@ export function PublicCalendarPage() {
   const lockFutureDates = calendarLocksFutureDates(calendar);
   const earlyUnlockEnabled = calendarHasEarlyUnlock(calendar);
   const showYear = calendarShowsYear(calendar);
+  const gridDays = adventDays(days);
 
   return framed(
     <div className="page public-calendar">
@@ -59,7 +79,7 @@ export function PublicCalendarPage() {
         {showYear && <p className="public-header-year">{calendar.year}</p>}
       </header>
       <div className="public-day-grid">
-        {days.map((day) => (
+        {gridDays.map((day) => (
           <DayTile
             key={day.dayNumber}
             day={day}

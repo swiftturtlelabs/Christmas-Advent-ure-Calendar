@@ -9,8 +9,10 @@ import { DashboardPage } from './pages/DashboardPage';
 import { EditorPage } from './pages/EditorPage';
 import { LandingPage } from './pages/LandingPage';
 import { PublicCalendarPage } from './pages/PublicCalendarPage';
+import { PublicChristmasDayPage } from './pages/PublicChristmasDayPage';
 import { PublicDayPage } from './pages/PublicDayPage';
 import { QrExportPage } from './pages/QrExportPage';
+import { InviteAcceptPage } from './pages/InviteAcceptPage';
 import { StockCalendarsPage } from './pages/StockCalendarsPage';
 
 export default function App() {
@@ -20,6 +22,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<LandingPage />} />
+            <Route path="invite/:token" element={<InviteAcceptPage />} />
             <Route path="donate" element={<DonatePage />} />
             <Route path="samples" element={<StockCalendarsPage />} />
             <Route path="samples/:slug/qr" element={<QrExportPage sampleMode />} />
@@ -32,6 +35,7 @@ export default function App() {
             </Route>
           </Route>
           <Route path="c/:slug" element={<PublicCalendarPage />} />
+          <Route path="c/:slug/christmas" element={<PublicChristmasDayPage />} />
           <Route path="d/:token" element={<PublicDayPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -15,6 +15,8 @@ describe('dateLock', () => {
     expect(isDayUnlocked(1, dec1, 2026)).toBe(true);
     expect(isDayUnlocked(24, dec1, 2026)).toBe(false);
     expect(isDayUnlocked(24, dec24, 2026)).toBe(true);
+    expect(isDayUnlocked(25, dec24, 2026)).toBe(false);
+    expect(isDayUnlocked(25, new Date(2026, 11, 25), 2026)).toBe(true);
   });
 
   it('counts days until unlock', () => {

@@ -1,6 +1,12 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
+import { canEditCalendar, isCalendarOwner } from './calendarAccess';
 import { generateSlug, generateToken } from './tokens';
+
+export interface CollaboratorProfile {
+  displayName: string;
+  email: string;
+}
 
 export interface CalendarRecord {
   slug: string;
@@ -11,6 +17,9 @@ export interface CalendarRecord {
   createdAt: string;
   updatedAt: string;
   showYear?: boolean;
+  collaboratorUids?: string[];
+  collaboratorProfiles?: Record<string, CollaboratorProfile>;
+  inviteToken?: string;
 }
 
 export interface DayRecord {
@@ -27,7 +36,15 @@ export async function assertCalendarOwner(db: Firestore, slug: string, uid: stri
   const snap = await db.doc(`calendars/${slug}`).get();
   if (!snap.exists) throw new ApiError(404, 'Calendar not found');
   const cal = snap.data() as CalendarRecord;
-  if (cal.ownerUid !== uid) throw new ApiError(403, 'Not authorized');
+  if (!isCalendarOwner(cal, uid)) throw new ApiError(403, 'Not authorized');
+  return cal;
+}
+
+export async function assertCalendarEditor(db: Firestore, slug: string, uid: string): Promise<CalendarRecord> {
+  const snap = await db.doc(`calendars/${slug}`).get();
+  if (!snap.exists) throw new ApiError(404, 'Calendar not found');
+  const cal = snap.data() as CalendarRecord;
+  if (!canEditCalendar(cal, uid)) throw new ApiError(403, 'Not authorized');
   return cal;
 }
 
@@ -41,8 +58,17 @@ export class ApiError extends Error {
 }
 
 export async function listCalendarsForUser(db: Firestore, uid: string): Promise<CalendarRecord[]> {
-  const snap = await db.collection('calendars').where('ownerUid', '==', uid).get();
-  return snap.docs.map((d) => d.data() as CalendarRecord);
+  const [ownedSnap, sharedSnap] = await Promise.all([
+    db.collection('calendars').where('ownerUid', '==', uid).get(),
+    db.collection('calendars').where('collaboratorUids', 'array-contains', uid).get(),
+  ]);
+  const bySlug = new Map<string, CalendarRecord>();
+  for (const docSnap of [...ownedSnap.docs, ...sharedSnap.docs]) {
+    bySlug.set(docSnap.id, docSnap.data() as CalendarRecord);
+  }
+  return [...bySlug.values()].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  );
 }
 
 export async function createCalendarRecord(
@@ -78,6 +104,18 @@ export async function createCalendarRecord(
     batch.set(db.doc(`calendars/${slug}/days/${dayNumber}`), day);
     batch.set(db.doc(`dayLinks/${token}`), { slug, dayNumber });
   }
+
+  const christmasToken = generateToken();
+  const christmasDay: DayRecord = {
+    dayNumber: 25,
+    title: 'Merry Christmas!',
+    message: 'I Hope your Christmas Season was with Joy and Adventure!',
+    token: christmasToken,
+    updatedAt: now,
+  };
+  batch.set(db.doc(`calendars/${slug}/days/25`), christmasDay);
+  batch.set(db.doc(`dayLinks/${christmasToken}`), { slug, dayNumber: 25 });
+
   await batch.commit();
   return calendar;
 }
@@ -97,8 +135,8 @@ export async function patchDay(
   title: string,
   message: string,
 ): Promise<DayRecord> {
-  await assertCalendarOwner(db, slug, uid);
-  if (dayNumber < 1 || dayNumber > 24) throw new ApiError(400, 'day must be 1–24');
+  await assertCalendarEditor(db, slug, uid);
+  if (dayNumber < 1 || dayNumber > 25) throw new ApiError(400, 'day must be 1–25');
 
   const dayRef = db.doc(`calendars/${slug}/days/${dayNumber}`);
   const existingSnap = await dayRef.get();
@@ -131,7 +169,7 @@ export async function putDays(
   slug: string,
   days: { dayNumber: number; title: string; message: string }[],
 ): Promise<DayRecord[]> {
-  await assertCalendarOwner(db, slug, uid);
+  await assertCalendarEditor(db, slug, uid);
   const results: DayRecord[] = [];
   for (const day of days) {
     results.push(await patchDay(db, uid, slug, day.dayNumber, day.title, day.message));

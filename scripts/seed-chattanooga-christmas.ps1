@@ -5,32 +5,32 @@ $headers = @{ "X-Api-Key" = $key; "Content-Type" = "application/json" }
 $year = 2026
 $title = "Chattanooga Christmas"
 
-# From: Christmas Advent Activities CSV (Dec 1–24, 2026). Day 25 (Christmas Day) is noted on day 24.
+# From: chattanooga-christmas-description-diff CSV (Dec 1–24, 2026).
 $days = @(
-  @{ dayNumber = 1; title = "SAU Christmas Tree Lighting"; message = "Southern Adventist University Christmas tree lighting — kick off December on the mountain." }
-  @{ dayNumber = 2; title = "Decorate the Tree"; message = "Put on Christmas music and decorate the tree together." }
-  @{ dayNumber = 3; title = "Bake Neighborhood Goodies"; message = "Bake treats to share with neighbors." }
-  @{ dayNumber = 4; title = "Deliver Neighborhood Goodies"; message = "Deliver yesterday's goodies to neighbors and friends." }
-  @{ dayNumber = 5; title = "Christmas on the Mountain"; message = "Christmas on the Mountain — enjoy the festive evening." }
-  @{ dayNumber = 6; title = "Burks Live Nativity & Fun Run"; message = "Burks Live Nativity and Christmas Tree Fun Run." }
-  @{ dayNumber = 7; title = "Festive Forest & Window Displays"; message = "Visit festive forest displays and peek at holiday windows." }
-  @{ dayNumber = 8; title = "CA Band Christmas Concert"; message = "Collegedale Academy Band Christmas concert." }
-  @{ dayNumber = 9; title = "Christmas Shopping"; message = "Christmas shopping day — list ready, budget in mind." }
-  @{ dayNumber = 10; title = "Nutcracker"; message = "The Nutcracker — enjoy the ballet (or your favorite production)." }
-  @{ dayNumber = 11; title = "Make Christmas Cards"; message = "Make Christmas cards — prick-pin style if you like." }
-  @{ dayNumber = 12; title = "Hot Chocolate"; message = "Hot chocolate day — cozy cups and toppings." }
-  @{ dayNumber = 13; title = "Collegedale Christmas Parade"; message = "Collegedale Christmas Parade — bundle up and cheer." }
-  @{ dayNumber = 14; title = "Ice Skating"; message = "Ice skating — rink time for the family." }
-  @{ dayNumber = 15; title = "Christmas Dates"; message = "Christmas dates — one-on-one or couple time with a festive twist." }
-  @{ dayNumber = 16; title = "IT Christmas Party"; message = "IT Christmas party." }
-  @{ dayNumber = 17; title = "American Girl Christmas Party"; message = "American Girl Christmas party." }
-  @{ dayNumber = 18; title = "TBD"; message = "To be decided — pick something fun when the day comes." }
-  @{ dayNumber = 19; title = "Christmas at the Gaylord Opry?"; message = "Optional: Christmas at the Gaylord Opryland." }
-  @{ dayNumber = 20; title = "TBD"; message = "To be decided — pick something fun when the day comes." }
-  @{ dayNumber = 21; title = "Celebrate Pop Pop"; message = "Celebrate Pop Pop." }
-  @{ dayNumber = 22; title = "Gift Wrapping"; message = "Gift wrapping station — bows, tags, and tidy piles." }
-  @{ dayNumber = 23; title = "Drive to Look at Lights"; message = "Drive (or walk) to look at Christmas lights." }
-  @{ dayNumber = 24; title = "Christmas at Grandma & Pop Pop's"; message = "Christmas at Grandma & Pop Pop's — Christmas Day is tomorrow!" }
+  @{ dayNumber = 1; title = "SAU Christmas Tree Lighting"; message = "Christmas starts with a glow at the University" }
+  @{ dayNumber = 2; title = "Decorate the Tree"; message = "Let's make the house a cozy christmas home!" }
+  @{ dayNumber = 3; title = "Bake Neighborhood Goodies"; message = "Bake something good to warm hearts around" }
+  @{ dayNumber = 4; title = "Deliver Neighborhood Goodies"; message = "Deliver Christmas magic through your delicious treats" }
+  @{ dayNumber = 5; title = "Christmas on the Mountain"; message = "Spend the day at Fall Creek Falls: Santa photos, crafts, live music, cabin tours, and a lantern hike if you can snag a spot!" }
+  @{ dayNumber = 6; title = "Burks Live Nativity & Fun Run"; message = "It's Fun to Run at Little Debbie Park" }
+  @{ dayNumber = 7; title = "Holiday Window Hunt"; message = "Stroll downtown and crown the best decorated window—silly scores encouraged." }
+  @{ dayNumber = 8; title = "Cocoa & Carols"; message = "Sing a few carols (on-key optional) while sipping something warm." }
+  @{ dayNumber = 9; title = "Christmas Shopping"; message = "No need to delay, Soon it will be Christmas Day!" }
+  @{ dayNumber = 10; title = "Nutcracker"; message = "A classic! Go to the ballet or watch from home..." }
+  @{ dayNumber = 11; title = "Make Christmas Cards"; message = "Spread cheer through fun and fancy notes!" }
+  @{ dayNumber = 12; title = "Hot Chocolate"; message = "Cozy up and enjoy a warm cup of hot cocoa" }
+  @{ dayNumber = 13; title = "Collegedale Christmas Parade"; message = "Enjoy the Collegedale Parade with Little Debbie!" }
+  @{ dayNumber = 14; title = "Ice Skating"; message = "Take the family skating at Ice on the Landing" }
+  @{ dayNumber = 15; title = "Christmas Dates"; message = "Once a month we steal away—`njust kids and us, a special day.`nPick a treat, dress up a bit;`nmake tonight's date feel like a hit." }
+  @{ dayNumber = 16; title = "Board Game Blitz"; message = "Pull out a favorite game and play until someone claims victory (or snacks win)." }
+  @{ dayNumber = 17; title = "Pajama Dance Party"; message = "Blast a holiday playlist and dance in pajamas until the giggles take over." }
+  @{ dayNumber = 18; title = "Holiday Mini Vacation"; message = "Book a spontaneous Holiday Weekend BnB" }
+  @{ dayNumber = 19; title = "Holiday Hike"; message = "Found a nice place to enjoy nature on a hike" }
+  @{ dayNumber = 20; title = "Final Vacation Fun"; message = "Find your final thing to do on your mini-vacay" }
+  @{ dayNumber = 21; title = "Gratitude Circle"; message = "Share one thing you're thankful for this year—go around until everyone has had a turn." }
+  @{ dayNumber = 22; title = "Gift Wrapping"; message = "Wrap those gifts sitting in the closet. They deserve better!" }
+  @{ dayNumber = 23; title = "Drive to Look at Lights"; message = "Drive (or walk) and enjoy the Christmas lights." }
+  @{ dayNumber = 24; title = "Christmas Eve Tradition"; message = "If your family already has a Christmas Eve tradition, do it tonight with your whole heart. If you don't have one yet, invent one—read a favorite story, light candles, leave cookies for Santa, or take a quiet walk under the lights. Start something you'll want to do again next year." }
 )
 
 $createBody = @{ title = $title; year = $year } | ConvertTo-Json

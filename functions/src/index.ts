@@ -4,13 +4,14 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import { authenticateRequest, rateLimitKey } from './auth';
 import {
   ApiError,
-  assertCalendarOwner,
+  assertCalendarEditor,
   createCalendarRecord,
   getDays,
   listCalendarsForUser,
   patchDay,
   putDays,
 } from './calendarOps';
+import { createAcceptCalendarInvite } from './invite';
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -81,7 +82,7 @@ app.get(
   asyncRoute(async (req, res) => {
     const uid = res.locals.uid as string;
     const slug = routeParam(req.params.slug);
-    const calendar = await assertCalendarOwner(db, slug, uid);
+    const calendar = await assertCalendarEditor(db, slug, uid);
     const days = await getDays(db, slug);
     res.json({ calendar, days });
   }),
@@ -115,8 +116,8 @@ app.put(
     const dayNumber = Number(item?.dayNumber);
     const title = typeof item?.title === 'string' ? item.title : '';
     const message = typeof item?.message === 'string' ? item.message : '';
-    if (!Number.isFinite(dayNumber) || dayNumber < 1 || dayNumber > 24) {
-      res.status(400).json({ error: 'each dayNumber must be 1–24' });
+    if (!Number.isFinite(dayNumber) || dayNumber < 1 || dayNumber > 25) {
+      res.status(400).json({ error: 'each dayNumber must be 1–25' });
       return;
     }
     days.push({ dayNumber, title, message });
@@ -140,6 +141,8 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
+
+export const acceptCalendarInvite = createAcceptCalendarInvite(db);
 
 export const api = onRequest(
   {

@@ -13,9 +13,19 @@ describe('parseDaysCsv', () => {
     expect(rows[0]).toEqual({ dayNumber: 1, title: 'Cocoa', message: 'Make cocoa, sit by the fire.' });
   });
 
+  it('accepts Christmas Day (25)', () => {
+    const { rows, errors } = parseDaysCsv(
+      'day,title,message\n25,Merry Christmas!,Season of joy.',
+    );
+    expect(errors).toEqual([]);
+    expect(rows).toEqual([
+      { dayNumber: 25, title: 'Merry Christmas!', message: 'Season of joy.' },
+    ]);
+  });
+
   it('rejects invalid days', () => {
-    const { errors } = parseDaysCsv('day,title,message\n25,Oops,Bad');
-    expect(errors.some((e) => e.includes('1 to 24'))).toBe(true);
+    const { errors } = parseDaysCsv('day,title,message\n26,Oops,Bad');
+    expect(errors.some((e) => e.includes('1 to 25'))).toBe(true);
   });
 });
 

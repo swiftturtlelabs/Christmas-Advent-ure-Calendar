@@ -30,6 +30,14 @@ describe('getSetupProgress', () => {
     const days = Array.from({ length: 24 }, (_, i) => day(i + 1, `Day ${i + 1}`, 'Msg'));
     expect(getSetupProgress(days)).toEqual({ setupCount: 24, total: 24, percent: 100 });
   });
+
+  it('ignores Christmas Day when measuring advent setup progress', () => {
+    const days = [
+      ...Array.from({ length: 24 }, (_, i) => day(i + 1, `Day ${i + 1}`, 'Msg')),
+      day(25, 'Merry Christmas!', 'Joy and Adventure!'),
+    ];
+    expect(getSetupProgress(days)).toEqual({ setupCount: 24, total: 24, percent: 100 });
+  });
 });
 
 describe('getSetupStatus', () => {

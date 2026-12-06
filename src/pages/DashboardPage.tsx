@@ -2,7 +2,8 @@ import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PreviewDateModal } from '../components/PreviewDateModal';
-import { createCalendar, deleteCalendar, getDays, listCalendars } from '../lib/calendarService';
+import { createCalendar, deleteCalendar, getDays, leaveCalendar, listCalendars } from '../lib/calendarService';
+import { isCalendarOwner } from '../lib/calendarAccess';
 import {
   getSetupProgress,
   getSetupStatus,
@@ -68,6 +69,12 @@ export function DashboardPage() {
     await load();
   };
 
+  const handleLeave = async (slug: string) => {
+    if (!user || !confirm('Leave this calendar? You will no longer be able to edit it.')) return;
+    await leaveCalendar(slug, user.uid);
+    await load();
+  };
+
   const createExpanded = !loading && (calendars.length === 0 || showCreate);
 
   return (
@@ -117,13 +124,17 @@ export function DashboardPage() {
         <ul className="calendar-list">
           {calendars.map((cal) => {
             const progress = progressBySlug[cal.slug];
+            const owned = Boolean(user && isCalendarOwner(cal, user.uid));
             return (
             <li
               key={cal.slug}
               className={`card calendar-item${progress?.status === 'complete' ? ' calendar-item-complete' : ''}`}
             >
               <div className="calendar-item-main">
-                <h3>{cal.title}</h3>
+                <h3>
+                  {cal.title}
+                  {!owned && <span className="calendar-shared-badge">Shared with you</span>}
+                </h3>
                 <p className="muted">{cal.year}</p>
                 {progress && (
                   <div className="calendar-progress">
@@ -165,9 +176,15 @@ export function DashboardPage() {
                 >
                   Preview
                 </button>
-                <button type="button" className="btn danger" onClick={() => handleDelete(cal.slug)}>
-                  Delete
-                </button>
+                {owned ? (
+                  <button type="button" className="btn danger" onClick={() => handleDelete(cal.slug)}>
+                    Delete
+                  </button>
+                ) : (
+                  <button type="button" className="btn secondary" onClick={() => handleLeave(cal.slug)}>
+                    Leave
+                  </button>
+                )}
               </div>
             </li>
             );

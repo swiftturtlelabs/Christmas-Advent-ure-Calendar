@@ -6,6 +6,7 @@ import { Snowfall } from '../components/Snowfall';
 import { getAppNow } from '../lib/appDate';
 import { getDayByToken } from '../lib/calendarService';
 import { calendarHasEarlyUnlock, calendarLocksFutureDates } from '../lib/calendarLock';
+import { isChristmasDay, withNoRedirect25 } from '../lib/christmasDay';
 import { christmasCountdownLabel, isDayUnlocked } from '../lib/dateLock';
 import { parsePreviewDate, withPreviewDate } from '../lib/previewDate';
 import type { Calendar, DayContent } from '../lib/types';
@@ -50,7 +51,11 @@ export function PublicDayPage() {
     !lockFutureDates ||
     unlocked ||
     (calendarHasEarlyUnlock(calendar) && earlyUnlocked);
-  const calendarPath = withPreviewDate(`/c/${calendar.slug}`, previewDate);
+  const christmas = isChristmasDay(day.dayNumber);
+  const calendarPath = withPreviewDate(
+    christmas ? withNoRedirect25(`/c/${calendar.slug}`) : `/c/${calendar.slug}`,
+    previewDate,
+  );
   const countdownLabel = christmasCountdownLabel(getAppNow(previewDate), calendar.year);
 
   if (!canView) {
@@ -58,10 +63,37 @@ export function PublicDayPage() {
       <div className="page public-day locked-view">
         <Snowfall />
         <div className="card day-card">
-          <h1>Day {day.dayNumber}</h1>
-          <p>Not yet! This adventure opens on December {day.dayNumber}.</p>
+          <h1>{christmas ? 'Christmas Day' : `Day ${day.dayNumber}`}</h1>
+          <p>
+            Not yet! This adventure opens on December {day.dayNumber}
+            {christmas ? ' — Christmas Day' : ''}.
+          </p>
           <Link to={calendarPath}>← Back to calendar</Link>
         </div>
+      </div>,
+    );
+  }
+
+  if (christmas) {
+    return framed(
+      <div className="page public-day public-day--christmas">
+        <Snowfall />
+        <div className="christmas-day-scene card">
+          <p className="day-countdown">{countdownLabel}</p>
+          <p className="christmas-day-number" aria-hidden="true">
+            #25
+          </p>
+          <h1>{day.title || 'Merry Christmas!'}</h1>
+          <FitText
+            containerClassName="christmas-day-message-zone"
+            className="christmas-day-message"
+            text={day.message || 'I Hope your Christmas Season was with Joy and Adventure!'}
+          />
+          {day.imageUrl && <img className="day-custom-image" src={day.imageUrl} alt="" />}
+        </div>
+        <p className="back-link">
+          <Link to={calendarPath}>← Back to the 24-day calendar</Link>
+        </p>
       </div>,
     );
   }

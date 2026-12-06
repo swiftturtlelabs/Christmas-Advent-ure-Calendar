@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, FileUp, Settings } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, FileUp, Settings, Users } from 'lucide-react';
 import {
+  ensureChristmasDay,
   getCalendar,
   getCalendarAdminConfig,
   getDays,
@@ -18,11 +19,14 @@ import {
   STOCK_ADVENTURES,
 } from '../lib/stockAdventures';
 import { CalendarSettingsModal } from '../components/CalendarSettingsModal';
+import { ShareCalendarModal } from '../components/ShareCalendarModal';
+import { canEditCalendar, isCalendarOwner } from '../lib/calendarAccess';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { PreviewDateModal } from '../components/PreviewDateModal';
 import { SuggestionsModal } from '../components/SuggestionsModal';
 import { isDaySetup } from '../lib/calendarProgress';
 import { CALENDAR_TITLE_LONG_WARNING, isCalendarTitleLong } from '../lib/calendarTitle';
+import { adventDays, dayLabel, isChristmasDay } from '../lib/christmasDay';
 import { useAuth } from '../context/AuthContext';
 import type { Calendar, CalendarSettingsPatch, DayContent, DayDraft, StockAdventure } from '../lib/types';
 
@@ -51,7 +55,7 @@ function isDraftDirty(draft: DayDraft, saved: DayContent | undefined): boolean {
 }
 
 function leaveActionLabel(action: LeaveAction): string {
-  return action.type === 'day' ? `go to day ${action.dayNumber}` : action.actionLabel;
+  return action.type === 'day' ? `go to ${dayLabel(action.dayNumber)}` : action.actionLabel;
 }
 
 export function EditorPage() {
@@ -73,23 +77,29 @@ export function EditorPage() {
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showCalendarSettings, setShowCalendarSettings] = useState(false);
   const [showCsvImport, setShowCsvImport] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const [csvImporting, setCsvImporting] = useState(false);
   const [adminUnlockCode, setAdminUnlockCode] = useState('');
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || !user) return;
     (async () => {
       const [cal, dayList] = await Promise.all([getCalendar(slug), getDays(slug)]);
       setCalendar(cal);
-      setDays(dayList);
-      const earliestUnset = dayList.find((d) => !isDaySetup(d));
-      const initial = earliestUnset ?? dayList.find((d) => d.dayNumber === 1) ?? dayList[0];
+      let daysWithChristmas = dayList;
+      if (cal && canEditCalendar(cal, user.uid) && !dayList.some((d) => isChristmasDay(d.dayNumber))) {
+        const christmas = await ensureChristmasDay(slug, user.uid);
+        daysWithChristmas = [...dayList, christmas].sort((a, b) => a.dayNumber - b.dayNumber);
+      }
+      setDays(daysWithChristmas);
+      const earliestUnset = adventDays(daysWithChristmas).find((d) => !isDaySetup(d));
+      const initial = earliestUnset ?? daysWithChristmas.find((d) => d.dayNumber === 1) ?? daysWithChristmas[0];
       if (initial) {
         setSelectedDay(initial.dayNumber);
         setDraft(draftFromDay(initial));
       }
     })();
-  }, [slug]);
+  }, [slug, user]);
 
   useEffect(() => {
     const day = days.find((d) => d.dayNumber === selectedDay);
@@ -138,9 +148,11 @@ export function EditorPage() {
     return <div className="page loading">Loading editor…</div>;
   }
 
-  if (user && calendar.ownerUid !== user.uid) {
+  if (user && !canEditCalendar(calendar, user.uid)) {
     return <div className="page">You do not have access to edit this calendar.</div>;
   }
+
+  const userOwnsCalendar = Boolean(user && isCalendarOwner(calendar, user.uid));
 
   const performLeave = (action: LeaveAction) => {
     setLeavePrompt(null);
@@ -235,7 +247,7 @@ export function EditorPage() {
       refreshed.find((d) => d.dayNumber !== selectedDay && !isDaySetup(d));
     const nextDay = nextUnset?.dayNumber ?? null;
     setSavePopup({
-      text: nextDay != null ? `Saved! Going to day ${nextDay}.` : 'Saved!',
+      text: nextDay != null ? `Saved! Going to ${dayLabel(nextDay)}.` : 'Saved!',
       nextDay,
     });
   };
@@ -336,8 +348,17 @@ export function EditorPage() {
         <Link to="/app" onClick={(e) => handleNavAway(e, '/app', 'go back')}>
           ← Back
         </Link>
-        <h1>Edit calendar</h1>
+        <h1>
+          Edit calendar
+          {!userOwnsCalendar && (
+            <span className="calendar-shared-badge">Shared with you</span>
+          )}
+        </h1>
         <div className="editor-header-actions">
+          <button type="button" className="btn secondary" onClick={() => setShowShare(true)}>
+            <Users size={16} strokeWidth={2.2} aria-hidden="true" />
+            Share
+          </button>
           <button type="button" className="btn secondary" onClick={() => setShowCsvImport(true)}>
             <FileUp size={16} strokeWidth={2.2} aria-hidden="true" />
             Import CSV
@@ -406,8 +427,9 @@ export function EditorPage() {
               <button
                 key={day.dayNumber}
                 type="button"
-                className={`day-pick ${selectedDay === day.dayNumber ? 'active' : ''} ${isDaySetup(day) ? 'filled' : ''}`}
+                className={`day-pick ${selectedDay === day.dayNumber ? 'active' : ''} ${isDaySetup(day) ? 'filled' : ''} ${isChristmasDay(day.dayNumber) ? 'christmas' : ''}`}
                 onClick={() => selectDay(day.dayNumber)}
+                title={dayLabel(day.dayNumber)}
               >
                 {day.dayNumber}
               </button>
@@ -428,7 +450,7 @@ export function EditorPage() {
                   <ChevronLeft size={22} strokeWidth={2.4} />
                 </button>
                 <h2 className={`day-form-heading ${selectedIsSetup ? 'filled' : 'unset'}`}>
-                  Day {selectedDay}
+                  {dayLabel(selectedDay)}
                 </h2>
                 <button
                   type="button"
@@ -448,13 +470,15 @@ export function EditorPage() {
                 <CalendarDays size={22} strokeWidth={2.2} />
               </button>
             </div>
-            <button
-              type="button"
-              className="btn secondary get-suggestions-btn"
-              onClick={() => setShowSuggestions(true)}
-            >
-              Get suggestions
-            </button>
+            {!isChristmasDay(selectedDay) && (
+              <button
+                type="button"
+                className="btn secondary get-suggestions-btn"
+                onClick={() => setShowSuggestions(true)}
+              >
+                Get suggestions
+              </button>
+            )}
           </div>
 
           <label>
@@ -471,10 +495,20 @@ export function EditorPage() {
               value={draft.message}
               onChange={(e) => setDraft({ ...draft, message: e.target.value })}
               rows={5}
-              placeholder="Describe today's Christmas adventure…"
+              placeholder={
+                isChristmasDay(selectedDay)
+                  ? 'Optional Christmas Day message…'
+                  : "Describe today's Christmas adventure…"
+              }
               required
             />
           </label>
+          {isChristmasDay(selectedDay) && (
+            <p className="muted day-form-hint">
+              Christmas Day ships with a Merry Christmas default. Customize the title and message anytime —
+              recipients still see a giant #25 on the page.
+            </p>
+          )}
           <button
             type="submit"
             className="btn primary"
@@ -521,8 +555,9 @@ export function EditorPage() {
                 <button
                   key={day.dayNumber}
                   type="button"
-                  className={`day-pick ${selectedDay === day.dayNumber ? 'active' : ''} ${isDaySetup(day) ? 'filled' : ''}`}
+                  className={`day-pick ${selectedDay === day.dayNumber ? 'active' : ''} ${isDaySetup(day) ? 'filled' : ''} ${isChristmasDay(day.dayNumber) ? 'christmas' : ''}`}
                   onClick={() => selectDay(day.dayNumber)}
+                  title={dayLabel(day.dayNumber)}
                 >
                   {day.dayNumber}
                 </button>
@@ -605,6 +640,16 @@ export function EditorPage() {
           initialUnlockCode={adminUnlockCode}
           onSave={handleCalendarSettingsSave}
           onClose={() => setShowCalendarSettings(false)}
+        />
+      )}
+
+      {showShare && user && (
+        <ShareCalendarModal
+          calendar={calendar}
+          currentUid={user.uid}
+          onClose={() => setShowShare(false)}
+          onCalendarChange={setCalendar}
+          onLeft={() => navigate('/app')}
         />
       )}
 

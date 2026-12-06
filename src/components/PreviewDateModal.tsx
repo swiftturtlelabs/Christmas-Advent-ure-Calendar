@@ -70,9 +70,9 @@ export function PreviewDateModal({ slug, title, year, onClose }: PreviewDateModa
           <label className="preview-date-day-picker">
             Simulate December
             <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
-              {Array.from({ length: 24 }, (_, i) => i + 1).map((d) => (
+              {Array.from({ length: 25 }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>
-                  {d}
+                  {d === 25 ? '25 — Christmas Day' : d}
                 </option>
               ))}
             </select>

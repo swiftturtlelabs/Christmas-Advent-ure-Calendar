@@ -1,15 +1,15 @@
+import { ADVENT_DAY_COUNT, isAdventDay } from './christmasDay';
 import type { DayContent } from './types';
-
-const TOTAL_DAYS = 24;
 
 export function isDaySetup(day: { title?: string; message?: string }): boolean {
   return Boolean(day.title?.trim() && day.message?.trim());
 }
 
 export function getSetupProgress(days: DayContent[]) {
-  const setupCount = days.filter(isDaySetup).length;
-  const percent = Math.round((setupCount / TOTAL_DAYS) * 100);
-  return { setupCount, total: TOTAL_DAYS, percent };
+  const advent = days.filter((day) => isAdventDay(day.dayNumber));
+  const setupCount = advent.filter(isDaySetup).length;
+  const percent = Math.round((setupCount / ADVENT_DAY_COUNT) * 100);
+  return { setupCount, total: ADVENT_DAY_COUNT, percent };
 }
 
 export function getSetupStatus(percent: number): 'not-started' | 'in-progress' | 'complete' {

@@ -24,16 +24,12 @@ scavenger hunt, echoing the original `Hunt*.html` pages.
 - Optional "final reward" screen after the last clue.
 - Consideration: hunts may not be 24 steps - support a variable step count (2-30).
 
-### 2. Christmas Day (Day 25)
-A special 25th page that closes out the calendar.
-
-- Default page: a giant stylized `#25` with "Merry Christmas!" and festive theming,
-  no editing required.
-- Creator can optionally customize the title/message/image like any other day.
-- A link at the bottom returns to the original 24-day main page (`/c/{slug}`).
-- Gets its own stable public token so it can be QR-exported like the other days.
-- Unlock: defaults to Dec 25; obeys the calendar's lock mode.
-- Decision to make: is Day 25 always present, or an opt-in toggle per calendar?
+### 2. Christmas Day (Day 25) — done
+Shipped: hidden Day 25 (not on the 24-day grid) with default Merry Christmas
+copy, optional creator customization, public `#25` page, QR token, Dec 25
+unlock, and editor/API/CSV support. On Dec 25 the main calendar auto-redirects
+to Day 25; “Back to calendar” uses `?noredirect25=true`. Existing calendars
+gain Day 25 when opened in the editor.
 
 ### 3. Local Event Search (by ZIP)
 Help creators find real-world Christmas activities to turn into adventures.
@@ -60,7 +56,7 @@ Help creators find real-world Christmas activities to turn into adventures.
   year, keeping or regenerating tokens.
 - **Templates** - full starter calendars (e.g. "Cozy Nights", "Kids Activities",
   "Couples Date Nights") that populate all 24 days at once, building on stock adventures.
-- **Collaborative editing** - invite a co-creator (spouse) to edit the same calendar.
+- ~~**Collaborative editing** - invite a co-creator (spouse) to edit the same calendar.~~ (shipped: invite link from editor Share)
 - **Draft vs published states** with a creator preview ("view as recipient").
 
 ### Recipient experience

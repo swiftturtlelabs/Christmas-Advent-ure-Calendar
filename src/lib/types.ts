@@ -8,6 +8,18 @@ export interface UserProfile {
   apiKeyCreatedAt?: string;
 }
 
+export interface CollaboratorProfile {
+  displayName: string;
+  email: string;
+}
+
+export interface CalendarInvite {
+  slug: string;
+  createdBy: string;
+  createdAt: string;
+  revoked?: boolean;
+}
+
 export interface Calendar {
   slug: string;
   ownerUid: string;
@@ -19,6 +31,12 @@ export interface Calendar {
   unlockPrompt?: string;
   unlockAnswerHash?: string;
   unlockAnswerSalt?: string;
+  /** Users with full edit access besides the owner. */
+  collaboratorUids?: string[];
+  /** Denormalized display info for collaborators (updated on invite accept). */
+  collaboratorProfiles?: Record<string, CollaboratorProfile>;
+  /** Active invite link token; absent when sharing is off. */
+  inviteToken?: string;
   createdAt: string;
   updatedAt: string;
 }

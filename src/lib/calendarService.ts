@@ -1,4 +1,5 @@
 import {
+  arrayRemove,
   collection,
   deleteField,
   doc,
@@ -6,16 +7,41 @@ import {
   getDocs,
   query,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
   type DocumentData,
   type UpdateData,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { canEditCalendar, isCalendarOwner, mergeCalendarsBySlug } from './calendarAccess';
+import {
+  ADVENT_DAY_COUNT,
+  CHRISTMAS_DAY_NUMBER,
+  createChristmasDayContent,
+} from './christmasDay';
 import { generateSalt, hashAnswer } from './riddle';
 import { generateSlug, generateToken } from './tokens';
 import { STOCK_ADVENTURES } from './stockAdventures';
-import type { Calendar, CalendarAdminConfig, CalendarSettingsPatch, DayContent, DayDraft, UserProfile } from './types';
+import type {
+  Calendar,
+  CalendarAdminConfig,
+  CalendarInvite,
+  CalendarSettingsPatch,
+  DayContent,
+  DayDraft,
+  UserProfile,
+} from './types';
+
+function assertCanEdit(cal: Calendar | null, uid: string): Calendar {
+  if (!cal || !canEditCalendar(cal, uid)) throw new Error('Not authorized');
+  return cal;
+}
+
+function assertOwner(cal: Calendar | null, uid: string): Calendar {
+  if (!cal || !isCalendarOwner(cal, uid)) throw new Error('Not authorized');
+  return cal;
+}
 
 export async function ensureUserProfile(user: {
   uid: string;
@@ -36,10 +62,21 @@ export async function ensureUserProfile(user: {
   return profile;
 }
 
-export async function listCalendars(ownerUid: string): Promise<Calendar[]> {
-  const q = query(collection(db, 'calendars'), where('ownerUid', '==', ownerUid));
+export async function listOwnedCalendars(uid: string): Promise<Calendar[]> {
+  const q = query(collection(db, 'calendars'), where('ownerUid', '==', uid));
   const snap = await getDocs(q);
   return snap.docs.map((d) => d.data() as Calendar);
+}
+
+export async function listSharedCalendars(uid: string): Promise<Calendar[]> {
+  const q = query(collection(db, 'calendars'), where('collaboratorUids', 'array-contains', uid));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => d.data() as Calendar);
+}
+
+export async function listCalendars(uid: string): Promise<Calendar[]> {
+  const [owned, shared] = await Promise.all([listOwnedCalendars(uid), listSharedCalendars(uid)]);
+  return mergeCalendarsBySlug(owned, shared);
 }
 
 export async function createCalendar(ownerUid: string, title: string, year: number): Promise<Calendar> {
@@ -61,7 +98,7 @@ export async function createCalendar(ownerUid: string, title: string, year: numb
   await setDoc(doc(db, 'calendars', slug), calendar);
 
   const batch = writeBatch(db);
-  for (let dayNumber = 1; dayNumber <= 24; dayNumber += 1) {
+  for (let dayNumber = 1; dayNumber <= ADVENT_DAY_COUNT; dayNumber += 1) {
     const token = generateToken();
     const day: DayContent = {
       dayNumber,
@@ -74,6 +111,11 @@ export async function createCalendar(ownerUid: string, title: string, year: numb
     batch.set(doc(db, 'dayLinks', token), { slug, dayNumber });
   }
 
+  const christmasToken = generateToken();
+  const christmasDay = createChristmasDayContent(christmasToken, now);
+  batch.set(doc(db, 'calendars', slug, 'days', String(CHRISTMAS_DAY_NUMBER)), christmasDay);
+  batch.set(doc(db, 'dayLinks', christmasToken), { slug, dayNumber: CHRISTMAS_DAY_NUMBER });
+
   await batch.commit();
   return calendar;
 }
@@ -83,7 +125,7 @@ export async function deleteCalendar(slug: string, ownerUid: string): Promise<vo
   const calSnap = await getDoc(calRef);
   if (!calSnap.exists()) return;
   const cal = calSnap.data() as Calendar;
-  if (cal.ownerUid !== ownerUid) throw new Error('Not authorized');
+  assertOwner(cal, ownerUid);
 
   const daysSnap = await getDocs(collection(db, 'calendars', slug, 'days'));
   const batch = writeBatch(db);
@@ -92,6 +134,9 @@ export async function deleteCalendar(slug: string, ownerUid: string): Promise<vo
     batch.delete(doc(db, 'dayLinks', day.token));
     batch.delete(d.ref);
   });
+  if (cal.inviteToken) {
+    batch.delete(doc(db, 'calendarInvites', cal.inviteToken));
+  }
   batch.delete(calRef);
   await batch.commit();
 }
@@ -108,6 +153,23 @@ export async function getDays(slug: string): Promise<DayContent[]> {
     .sort((a, b) => a.dayNumber - b.dayNumber);
 }
 
+/** Adds the default Christmas Day page for calendars created before Day 25 existed. */
+export async function ensureChristmasDay(slug: string, editorUid: string): Promise<DayContent> {
+  const cal = await getCalendar(slug);
+  assertCanEdit(cal, editorUid);
+
+  const dayRef = doc(db, 'calendars', slug, 'days', String(CHRISTMAS_DAY_NUMBER));
+  const existing = await getDoc(dayRef);
+  if (existing.exists()) return existing.data() as DayContent;
+
+  const now = new Date().toISOString();
+  const token = generateToken();
+  const day = createChristmasDayContent(token, now);
+  await setDoc(dayRef, day);
+  await setDoc(doc(db, 'dayLinks', token), { slug, dayNumber: CHRISTMAS_DAY_NUMBER });
+  return day;
+}
+
 export async function getDayByToken(token: string): Promise<{ calendar: Calendar; day: DayContent } | null> {
   const linkSnap = await getDoc(doc(db, 'dayLinks', token));
   if (!linkSnap.exists()) return null;
@@ -122,12 +184,12 @@ export async function getDayByToken(token: string): Promise<{ calendar: Calendar
 
 export async function saveDay(
   slug: string,
-  ownerUid: string,
+  editorUid: string,
   dayNumber: number,
   draft: DayDraft,
 ): Promise<void> {
   const cal = await getCalendar(slug);
-  if (!cal || cal.ownerUid !== ownerUid) throw new Error('Not authorized');
+  assertCanEdit(cal, editorUid);
 
   const dayRef = doc(db, 'calendars', slug, 'days', String(dayNumber));
   const existing = (await getDoc(dayRef)).data() as DayContent | undefined;
@@ -160,11 +222,11 @@ export async function saveDay(
 
 export async function importDayRows(
   slug: string,
-  ownerUid: string,
+  editorUid: string,
   rows: { dayNumber: number; title: string; message: string }[],
 ): Promise<void> {
   for (const row of rows) {
-    await saveDay(slug, ownerUid, row.dayNumber, {
+    await saveDay(slug, editorUid, row.dayNumber, {
       title: row.title,
       message: row.message,
     });
@@ -189,18 +251,18 @@ export async function listStockAdventures() {
   return snap.docs.map((d) => d.data() as DocumentData) as typeof STOCK_ADVENTURES;
 }
 
-export async function updateCalendarTitle(slug: string, ownerUid: string, title: string): Promise<void> {
+export async function updateCalendarTitle(slug: string, editorUid: string, title: string): Promise<void> {
   const cal = await getCalendar(slug);
-  if (!cal || cal.ownerUid !== ownerUid) throw new Error('Not authorized');
+  assertCanEdit(cal, editorUid);
   await setDoc(doc(db, 'calendars', slug), { title, updatedAt: new Date().toISOString() }, { merge: true });
 }
 
 export async function getCalendarAdminConfig(
   slug: string,
-  ownerUid: string,
+  editorUid: string,
 ): Promise<CalendarAdminConfig | null> {
   const cal = await getCalendar(slug);
-  if (!cal || cal.ownerUid !== ownerUid) throw new Error('Not authorized');
+  assertCanEdit(cal, editorUid);
 
   const snap = await getDoc(doc(db, 'calendars', slug, 'adminConfig', 'lock'));
   return snap.exists() ? (snap.data() as CalendarAdminConfig) : null;
@@ -208,11 +270,11 @@ export async function getCalendarAdminConfig(
 
 export async function updateCalendarSettings(
   slug: string,
-  ownerUid: string,
+  editorUid: string,
   patch: CalendarSettingsPatch,
 ): Promise<void> {
   const cal = await getCalendar(slug);
-  if (!cal || cal.ownerUid !== ownerUid) throw new Error('Not authorized');
+  assertCanEdit(cal, editorUid);
 
   const updated: UpdateData<Calendar> = {
     lockMode: patch.lockMode,
@@ -248,4 +310,93 @@ export async function updateCalendarSettings(
   }
 
   await setDoc(doc(db, 'calendars', slug), updated, { merge: true });
+}
+
+export async function getCalendarInvite(token: string): Promise<CalendarInvite | null> {
+  const snap = await getDoc(doc(db, 'calendarInvites', token));
+  if (!snap.exists()) return null;
+  const invite = snap.data() as CalendarInvite;
+  if (invite.revoked) return null;
+  return invite;
+}
+
+export async function createOrRegenerateInvite(slug: string, ownerUid: string): Promise<string> {
+  const cal = await getCalendar(slug);
+  assertOwner(cal, ownerUid);
+
+  const now = new Date().toISOString();
+  const token = generateToken();
+  const batch = writeBatch(db);
+
+  if (cal!.inviteToken) {
+    batch.set(
+      doc(db, 'calendarInvites', cal!.inviteToken),
+      { revoked: true },
+      { merge: true },
+    );
+  }
+
+  const invite: CalendarInvite = {
+    slug,
+    createdBy: ownerUid,
+    createdAt: now,
+    revoked: false,
+  };
+  batch.set(doc(db, 'calendarInvites', token), invite);
+  batch.set(
+    doc(db, 'calendars', slug),
+    { inviteToken: token, updatedAt: now },
+    { merge: true },
+  );
+  await batch.commit();
+  return token;
+}
+
+export async function revokeInvite(slug: string, ownerUid: string): Promise<void> {
+  const cal = await getCalendar(slug);
+  assertOwner(cal, ownerUid);
+  if (!cal!.inviteToken) return;
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'calendarInvites', cal!.inviteToken), { revoked: true }, { merge: true });
+  batch.set(
+    doc(db, 'calendars', slug),
+    { inviteToken: deleteField(), updatedAt: new Date().toISOString() },
+    { merge: true },
+  );
+  await batch.commit();
+}
+
+export async function removeCollaborator(
+  slug: string,
+  ownerUid: string,
+  collaboratorUid: string,
+): Promise<void> {
+  const cal = await getCalendar(slug);
+  assertOwner(cal, ownerUid);
+
+  const profiles = { ...(cal!.collaboratorProfiles ?? {}) };
+  delete profiles[collaboratorUid];
+
+  await updateDoc(doc(db, 'calendars', slug), {
+    collaboratorUids: arrayRemove(collaboratorUid),
+    collaboratorProfiles: profiles,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function leaveCalendar(slug: string, uid: string): Promise<void> {
+  const cal = await getCalendar(slug);
+  if (!cal || !canEditCalendar(cal, uid) || isCalendarOwner(cal, uid)) {
+    throw new Error('Not authorized');
+  }
+
+  const profiles = { ...(cal.collaboratorProfiles ?? {}) };
+  delete profiles[uid];
+
+  await updateDoc(doc(db, 'calendars', slug), {
+    collaboratorUids: arrayRemove(uid),
+    collaboratorProfiles: profiles,
+    updatedAt: new Date().toISOString(),
+  });
 }

@@ -2,7 +2,10 @@ import JSZip from 'jszip';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { getCalendar, getDays } from '../lib/calendarService';
+import { useAuth } from '../context/AuthContext';
+import { ensureChristmasDay, getCalendar, getDays } from '../lib/calendarService';
+import { canEditCalendar } from '../lib/calendarAccess';
+import { dayLabel, findChristmasDay } from '../lib/christmasDay';
 import { isStockCalendarSlug } from '../lib/stockCalendars';
 import { buildCalendarUrl, buildDayUrl } from '../lib/tokens';
 import type { Calendar, DayContent } from '../lib/types';
@@ -31,6 +34,7 @@ function dataUrlToBlob(dataUrl: string) {
 
 export function QrExportPage({ sampleMode = false }: QrExportPageProps) {
   const { slug } = useParams<{ slug: string }>();
+  const { user } = useAuth();
   const [calendar, setCalendar] = useState<Calendar | null>(null);
   const [items, setItems] = useState<QrItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,13 +44,24 @@ export function QrExportPage({ sampleMode = false }: QrExportPageProps) {
     if (!slug) return;
     if (sampleMode && !isStockCalendarSlug(slug)) return;
     (async () => {
-      const [cal, days] = await Promise.all([getCalendar(slug), getDays(slug)]);
+      const [cal, dayList] = await Promise.all([getCalendar(slug), getDays(slug)]);
       setCalendar(cal);
+      let days = dayList;
+      if (
+        !sampleMode &&
+        cal &&
+        user &&
+        canEditCalendar(cal, user.uid) &&
+        !findChristmasDay(dayList)
+      ) {
+        const christmas = await ensureChristmasDay(slug, user.uid);
+        days = [...dayList, christmas].sort((a, b) => a.dayNumber - b.dayNumber);
+      }
       const origin = window.location.origin;
       const targets: { label: string; url: string }[] = [
         { label: 'Main calendar', url: buildCalendarUrl(slug, origin) },
         ...days.map((d: DayContent) => ({
-          label: `Day ${d.dayNumber}`,
+          label: dayLabel(d.dayNumber),
           url: buildDayUrl(d.token, origin),
         })),
       ];
@@ -59,7 +74,7 @@ export function QrExportPage({ sampleMode = false }: QrExportPageProps) {
       setItems(generated);
       setLoading(false);
     })();
-  }, [slug, sampleMode]);
+  }, [slug, sampleMode, user]);
 
   const download = (item: QrItem) => {
     const a = document.createElement('a');

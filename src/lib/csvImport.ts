@@ -1,7 +1,8 @@
+import { isValidDayNumber, TOTAL_DAY_COUNT } from './christmasDay';
 import type { DayContent } from './types';
 
 export const CSV_IMPORT_HELP =
-  'Use columns: day, title, message. Export from Google Sheets as CSV. Days must be 1–24.';
+  `Use columns: day, title, message. Export from Google Sheets as CSV. Days must be 1–${TOTAL_DAY_COUNT} (25 is Christmas Day).`;
 
 export interface CsvDayRow {
   dayNumber: number;
@@ -102,8 +103,10 @@ export function parseDaysCsv(text: string): CsvParseResult {
     const fields = parseCsvRow(lines[lineNo]);
     const dayRaw = fields[dIdx] ?? '';
     const dayNumber = Number.parseInt(dayRaw, 10);
-    if (!Number.isFinite(dayNumber) || dayNumber < 1 || dayNumber > 24) {
-      errors.push(`Row ${lineNo + 1}: day must be a number from 1 to 24 (got "${dayRaw}").`);
+    if (!Number.isFinite(dayNumber) || !isValidDayNumber(dayNumber)) {
+      errors.push(
+        `Row ${lineNo + 1}: day must be a number from 1 to ${TOTAL_DAY_COUNT} (got "${dayRaw}").`,
+      );
       continue;
     }
     if (seen.has(dayNumber)) {

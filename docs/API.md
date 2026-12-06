@@ -21,7 +21,7 @@ https://us-central1-christmas-advent-ure-calendar.cloudfunctions.net/api
 
 ### `GET /v1/calendars`
 
-List calendars you own.
+List calendars you own or co-edit.
 
 ### `POST /v1/calendars`
 
@@ -35,7 +35,7 @@ Body:
 
 ### `GET /v1/calendars/:slug`
 
-Return calendar metadata and all days (`dayNumber`, `title`, `message`, `token`, etc.).
+Return calendar metadata and all days (`dayNumber`, `title`, `message`, `token`, etc.). Requires owner or collaborator access.
 
 ### `PATCH /v1/calendars/:slug/days/:day`
 

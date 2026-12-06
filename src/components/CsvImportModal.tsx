@@ -89,7 +89,7 @@ export function CsvImportModal({ days, applying, onApply, onClose }: CsvImportMo
               {preview.map((row) => (
                 <li key={row.dayNumber} className={row.willChange ? 'will-change' : 'no-change'}>
                   <div className="csv-import-preview-day">
-                    <strong>Day {row.dayNumber}</strong>
+                    <strong>{row.dayNumber === 25 ? 'Christmas Day' : `Day ${row.dayNumber}`}</strong>
                     {!row.willChange && <span className="muted csv-import-preview-badge">No change</span>}
                   </div>
                   <p className="csv-import-preview-field">
